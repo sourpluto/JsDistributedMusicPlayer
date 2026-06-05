@@ -6,21 +6,21 @@
     "IS_HVIGORFILE_TYPE_CHECK": false,
     "TASK_TIME": {
       "923fe53966c6cd9343e11af776cd4b05be315ea4b200b02e4d5dfb0f929b73bf": {
-        "PreBuild": 15911100,
-        "CreateModuleInfo": 1154400,
-        "ConfigureCmake": 498900,
-        "PreCheckSyscap": 410800,
-        "GeneratePkgContextInfo": 4096600,
-        "ProcessIntegratedHsp": 1249700,
-        "BuildNativeWithCmake": 519300,
-        "SyscapTransform": 2596800,
-        "ProcessStartupConfig": 1151700,
-        "BuildNativeWithNinja": 729000,
-        "ProcessCompiledResources": 1638000,
-        "PackingCheck": 4413200,
-        "SignHap": 2303500,
-        "CollectDebugSymbol": 1357100,
-        "assembleHap": 471700
+        "PreBuild": 44903900,
+        "CreateModuleInfo": 2875400,
+        "ConfigureCmake": 915400,
+        "PreCheckSyscap": 656700,
+        "GeneratePkgContextInfo": 9505800,
+        "ProcessIntegratedHsp": 1540400,
+        "BuildNativeWithCmake": 2085100,
+        "SyscapTransform": 7057600,
+        "ProcessStartupConfig": 2033100,
+        "BuildNativeWithNinja": 793700,
+        "ProcessCompiledResources": 3529700,
+        "PackingCheck": 10404500,
+        "SignHap": 4805500,
+        "CollectDebugSymbol": 3341800,
+        "assembleHap": 699400
       }
     },
     "APIS": [
@@ -31,8 +31,8 @@
       "ENABLE_CPP_FUNCTION_LEVEL_INCREMENTAL": false
     },
     "CONFIG_PROPERTIES": {},
-    "TOTAL_TIME": 320821200,
-    "BUILD_ID": "202606051345287680"
+    "TOTAL_TIME": 774565300,
+    "BUILD_ID": "202606051636595940"
   },
   "HVIGOR_OHOS_PLUGIN": {
     "MODULES": [

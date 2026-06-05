@@ -1,16 +1,7 @@
 /*
- * Copyright (c) 2022 Huawei Device Co., Ltd.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * 全局播放器模型（单例）
+ * - 页面切换不停止播放
+ * - 多页面共享同一播放器状态
  */
 
 import { media } from '@kit.MediaKit';
@@ -39,6 +30,8 @@ export class Playlist {
 }
 
 export class PlayerModel {
+  private static instance: PlayerModel | null = null;
+
   isPlaying: boolean = false;
   playlist: Playlist = new Playlist();
   index: number = 0;
@@ -55,9 +48,15 @@ export class PlayerModel {
   private intervalID: number = -1;
   private currentTimeMs: number = 0;
 
-  // One-time callbacks for async operations
   private onResetCallback: (() => void) | null = null;
   private onPrepareCallback: (() => void) | null = null;
+
+  static getInstance(): PlayerModel {
+    if (!PlayerModel.instance) {
+      PlayerModel.instance = new PlayerModel();
+    }
+    return PlayerModel.instance;
+  }
 
   setResourceManager(mgr: resourceManager.ResourceManager): void {
     this.resMgr = mgr;
@@ -77,12 +76,11 @@ export class PlayerModel {
         this.playerState = state;
         hilog.info(DOMAIN, TAG, 'state: %{public}s -> %{public}s', prevState, state);
 
-        // Handle one-time callbacks first
         if (state === 'idle' && this.onResetCallback) {
           let cb = this.onResetCallback;
           this.onResetCallback = null;
           cb();
-          return; // Don't process further for reset transitions
+          return;
         }
 
         if (state === 'prepared' && this.onPrepareCallback) {
@@ -93,7 +91,6 @@ export class PlayerModel {
           return;
         }
 
-        // Normal state handling
         switch (state) {
           case 'initialized':
             this.player!.prepare();
@@ -119,7 +116,6 @@ export class PlayerModel {
     if (this.player && this.index >= 0 && this.index < this.playlist.audioFiles.length) {
       let dur = this.player.duration;
       this.playlist.audioFiles[this.index].duration = dur;
-      hilog.info(DOMAIN, TAG, 'duration: %{public}d ms', dur);
       if (this.durationChangedListener) {
         this.durationChangedListener(dur);
       }
@@ -127,7 +123,6 @@ export class PlayerModel {
   }
 
   private onSongCompleted(): void {
-    hilog.info(DOMAIN, TAG, 'song completed');
     this.notifyPlayingStatus(false);
     let nextIndex = this.index + 1;
     if (nextIndex >= this.playlist.audioFiles.length) {
@@ -137,6 +132,7 @@ export class PlayerModel {
     this.loadSong(nextIndex, true);
   }
 
+  /** 释放播放器资源（仅在应用退出时调用） */
   release(): void {
     if (this.player) {
       this.player.release();
@@ -160,7 +156,6 @@ export class PlayerModel {
   }
 
   async scanSongs(): Promise<void> {
-    hilog.info(DOMAIN, TAG, 'scanSongs');
     this.playlist = new Playlist();
     if (!this.resMgr) {
       return;
@@ -183,10 +178,19 @@ export class PlayerModel {
     }
   }
 
+  /* ---- 监听器（页面级注册/注销） ---- */
   setOnStatusChangedListener(cb: (isPlaying: boolean) => void): void { this.statusChangedListener = cb; }
   setOnPlayingProgressListener(cb: (timeMs: number) => void): void { this.playingProgressListener = cb; }
   setOnSongChangedListener(cb: (index: number) => void): void { this.songChangedListener = cb; }
   setOnDurationChangedListener(cb: (durationMs: number) => void): void { this.durationChangedListener = cb; }
+
+  /** 页面销毁时清除监听器引用 */
+  clearListeners(): void {
+    this.statusChangedListener = null;
+    this.playingProgressListener = null;
+    this.songChangedListener = null;
+    this.durationChangedListener = null;
+  }
 
   notifyPlayingStatus(isPlaying: boolean): void {
     this.isPlaying = isPlaying;
@@ -221,10 +225,6 @@ export class PlayerModel {
     }
   }
 
-  /**
-   * Load a song with proper reset sequence.
-   * Returns when the song is prepared and ready to play.
-   */
   async loadSong(songIndex: number, autoPlay: boolean): Promise<void> {
     if (songIndex < 0 || songIndex >= this.playlist.audioFiles.length) {
       return;
@@ -237,11 +237,9 @@ export class PlayerModel {
     }
 
     let fileName = this.playlist.audioFiles[songIndex].fileUri;
-    hilog.info(DOMAIN, TAG, '>>> loadSong: %{public}s (state=%{public}s)', fileName, this.playerState);
+    hilog.info(DOMAIN, TAG, 'loadSong: %{public}s (state=%{public}s)', fileName, this.playerState);
 
-    // Step 1: Reset if needed
     if (this.playerState !== 'idle') {
-      hilog.info(DOMAIN, TAG, 'resetting...');
       await new Promise<void>((resolve) => {
         this.onResetCallback = resolve;
         this.player!.reset();
@@ -253,16 +251,13 @@ export class PlayerModel {
         }, 2000);
       });
       this.playerState = 'idle';
-      hilog.info(DOMAIN, TAG, 'reset done');
     }
 
-    // Step 2: Set new source and wait for prepare
     this.index = songIndex;
     this.currentTimeMs = 0;
 
     try {
       let rawFd = await this.resMgr.getRawFd(fileName);
-      hilog.info(DOMAIN, TAG, 'fd obtained: %{public}s', fileName);
 
       await new Promise<void>((resolve) => {
         this.onPrepareCallback = resolve;
@@ -275,14 +270,10 @@ export class PlayerModel {
         }, 5000);
       });
 
-      hilog.info(DOMAIN, TAG, 'prepared: %{public}s', fileName);
-
-      // Notify UI
       if (this.songChangedListener) {
         this.songChangedListener(songIndex);
       }
 
-      // Auto-play
       if (autoPlay) {
         this.doPlay(0);
       }
@@ -291,7 +282,6 @@ export class PlayerModel {
     }
   }
 
-  // Keep preLoad as alias for compatibility
   async preLoad(index: number): Promise<void> {
     return this.loadSong(index, false);
   }
@@ -307,10 +297,21 @@ export class PlayerModel {
     return this.currentTimeMs;
   }
 
-  private doPlay(seekTo: number): void {
-    if (!this.player) {
-      return;
+  /** 获取当前歌曲名称 */
+  getCurrentSongName(): string {
+    if (this.index >= 0 && this.index < this.playlist.audioFiles.length) {
+      return this.playlist.audioFiles[this.index].name;
     }
+    return '';
+  }
+
+  /** 是否有歌曲在播放队列中 */
+  hasSongLoaded(): boolean {
+    return this.playlist.audioFiles.length > 0;
+  }
+
+  private doPlay(seekTo: number): void {
+    if (!this.player) return;
     if (this.playerState !== 'prepared') {
       hilog.warn(DOMAIN, TAG, 'doPlay: not prepared (state=%{public}s)', this.playerState);
       return;
@@ -323,22 +324,17 @@ export class PlayerModel {
   }
 
   play(seekTo: number, startPlay: boolean): void {
-    if (!this.player) {
-      return;
-    }
+    if (!this.player) return;
     if (startPlay) {
       if (this.playerState === 'prepared') {
         let seek = seekTo > 0 ? seekTo : (this.currentTimeMs > 0 ? this.currentTimeMs : 0);
         this.doPlay(seek);
       } else if (this.playerState === 'paused') {
-        // Resume from pause
         this.notifyPlayingStatus(true);
         this.player.play();
         if (seekTo > 0) {
           this.player.seek(seekTo);
         }
-      } else {
-        hilog.warn(DOMAIN, TAG, 'play: unexpected state %{public}s', this.playerState);
       }
     } else if (seekTo > 0) {
       this.currentTimeMs = seekTo;
@@ -349,9 +345,7 @@ export class PlayerModel {
   }
 
   pause(): void {
-    if (!this.isPlaying || !this.player) {
-      return;
-    }
+    if (!this.isPlaying || !this.player) return;
     this.notifyPlayingStatus(false);
     this.player.pause();
   }
@@ -371,9 +365,7 @@ export class PlayerModel {
   }
 
   stop(): void {
-    if (!this.isPlaying || !this.player) {
-      return;
-    }
+    if (!this.isPlaying || !this.player) return;
     this.notifyPlayingStatus(false);
     this.player.stop();
   }
