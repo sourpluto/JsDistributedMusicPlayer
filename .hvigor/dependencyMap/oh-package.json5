@@ -1,0 +1,1 @@
+{"modelVersion":"6.0.2","name":"jsdistributedmusicplayer","version":"1.0.0","description":"Distributed Music Player Example","license":"ISC","dependencies":{"@ohos/hypium":"1.0.6"}}

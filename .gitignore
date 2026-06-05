@@ -1,0 +1,19 @@
+# HarmonyOS Project
+.idea/
+build/
+node_modules/
+oh_modules/
+.gradle/
+*.iml
+*.hap
+*.log
+.DS_Store
+Thumbs.db
+
+# Build outputs
+entry/build/
+out/
+
+# Ohpm
+oh_modules/
+.ohpm/

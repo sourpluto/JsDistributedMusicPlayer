@@ -1,0 +1,11 @@
+# HarmonyOS Project Build Configuration
+# This file is used by hvigor build system
+
+# Project-level configuration
+project:
+  type: app
+  
+# Build settings
+build:
+  # Enable ohpm package manager
+  packageManager: ohpm
