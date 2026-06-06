@@ -78,7 +78,7 @@ struct OtherProfilePage {
         Row().width(40)
       }
       .width('100%').height(48).alignItems(VerticalAlign.Center)
-      .backgroundColor(PRIMARY_BLUE).padding({ left: 8, right: 8 })
+      .backgroundColor(PRIMARY_BLUE).padding({ left: 8, right: 8, top: 8 })
 
       Scroll() {
         Column() {
@@ -97,14 +97,14 @@ struct OtherProfilePage {
             Text(this.userId)
               .fontSize(18).fontColor(TEXT_ON_PRIMARY).fontWeight(FontWeight.Bold)
               .margin({ top: 10 })
-            Text(this.bio || '这个人很懒，什么都没写...')
+            Text(this.bio || '这个人很懒，还没写简介')
               .fontSize(13).fontColor('#CCE0F0FF')
               .maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: 6 })
               .padding({ left: 16, right: 16 })
           }
           .width('100%').alignItems(HorizontalAlign.Center)
-          .padding({ top: 20, bottom: 24 })
+          .padding({ top: 8, bottom: 24 })
           .backgroundColor(PRIMARY_BLUE)
 
           // 占位功能
@@ -172,5 +172,6 @@ struct OtherProfilePage {
       .width('100%').layoutWeight(1).backgroundColor(BG_SECONDARY)
     }
     .width('100%').height('100%').backgroundColor(BG_PRIMARY)
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
   }
 }

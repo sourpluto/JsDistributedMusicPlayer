@@ -84,33 +84,58 @@ export class PlaylistModel {
     return await this.getPlaylists(userId);
   }
 
-  /** 获取用户的所有歌单（含红心歌单） */
+  /**
+   * 步骤3：强制刷新缓存的方法（虽然当前无缓存，但为了防御）
+   * 直接调用 getPlaylists，不做任何缓存
+   */
+  public async refreshAllPlaylists(userId: string): Promise<PlaylistInfo[]> {
+    hilog.info(DOMAIN, TAG, 'refreshAllPlaylists: forcing refresh for userId=%{public}s', userId);
+    return this.getPlaylists(userId);
+  }
+
+  /**
+   * 获取用户的所有歌单（含红心歌单）
+   * 使用 LEFT JOIN 一次性查询歌单信息和歌曲数量，确保数据实时性
+   * 步骤2：使用 COUNT(DISTINCT ps.songId) 避免重复计数
+   */
   async getPlaylists(userId: string): Promise<PlaylistInfo[]> {
     if (!this.store) {
       return [];
     }
     let result: PlaylistInfo[] = [];
     try {
-      let predicates = new relationalStore.RdbPredicates('PLAYLIST');
-      predicates.equalTo('userId', userId);
-      predicates.orderByDesc('createdAt');
-      let rs = await this.store.query(predicates);
+      // 使用 LEFT JOIN 一次性查询歌单信息和歌曲数量
+      // 添加 DISTINCT 避免重复记录影响计数
+      const sql = `
+        SELECT 
+          p.id, p.userId, p.name, p.description, p.type, p.createdAt,
+          COUNT(DISTINCT ps.songId) as songCount
+        FROM PLAYLIST p
+        LEFT JOIN PLAYLIST_SONG ps ON p.id = ps.playlistId
+        WHERE p.userId = ?
+        GROUP BY p.id
+        ORDER BY p.createdAt DESC
+      `;
+      hilog.info(DOMAIN, TAG, 'getPlaylists: querying for userId=%{public}s', userId);
+      let rs = await this.store.querySql(sql, [userId]);
       while (rs.goToNextRow()) {
-        let id = rs.getLong(rs.getColumnIndex('id'));
-        let count = await this.getSongCount(id);
-        result.push({
-          id: id,
+        let songCount = rs.getLong(rs.getColumnIndex('songCount'));
+        let playlistInfo: PlaylistInfo = {
+          id: rs.getLong(rs.getColumnIndex('id')),
           userId: rs.getString(rs.getColumnIndex('userId')),
           name: rs.getString(rs.getColumnIndex('name')),
           description: rs.getString(rs.getColumnIndex('description')),
           type: rs.getLong(rs.getColumnIndex('type')),
           createdAt: rs.getString(rs.getColumnIndex('createdAt')),
-          songCount: count
-        });
+          songCount: songCount
+        };
+        result.push(playlistInfo);
+        hilog.info(DOMAIN, TAG, '  playlist[%{public}d] %{public}s: %{public}d songs', 
+          playlistInfo.id, playlistInfo.name, playlistInfo.songCount);
       }
       rs.close();
     } catch (err) {
-      hilog.error(DOMAIN, TAG, 'getPlaylists failed');
+      hilog.error(DOMAIN, TAG, 'getPlaylists failed: %{public}s', JSON.stringify(err));
     }
     return result;
   }
@@ -130,6 +155,8 @@ export class PlaylistModel {
       };
       let rowId = await this.store.insert('PLAYLIST', valueBucket);
       hilog.info(DOMAIN, TAG, 'createPlaylist success, id=%{public}d', rowId);
+      // 步骤4：创建歌单后发送刷新信号
+      AppStorage.setOrCreate<number>('refreshPlaylistSignal', Date.now());
       return rowId;
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'createPlaylist failed');
@@ -178,16 +205,27 @@ export class PlaylistModel {
     }
   }
 
-  /** 获取歌单详情 */
+  /**
+   * 获取歌单详情
+   * 使用 LEFT JOIN 一次性查询歌单信息和歌曲数量，确保数据实时性
+   * 步骤2：使用 COUNT(DISTINCT ps.songId) 避免重复计数
+   */
   async getPlaylistById(playlistId: number): Promise<PlaylistInfo | null> {
     if (!this.store) {
       return null;
     }
     try {
-      let predicates = new relationalStore.RdbPredicates('PLAYLIST');
-      predicates.equalTo('id', playlistId);
-      let rs = await this.store.query(predicates);
-      if (rs.goToFirstRow()) {
+      const sql = `
+        SELECT 
+          p.id, p.userId, p.name, p.description, p.type, p.createdAt,
+          COUNT(DISTINCT ps.songId) as songCount
+        FROM PLAYLIST p
+        LEFT JOIN PLAYLIST_SONG ps ON p.id = ps.playlistId
+        WHERE p.id = ?
+        GROUP BY p.id
+      `;
+      let rs = await this.store.querySql(sql, [playlistId]);
+      if (rs.goToNextRow()) {
         let info: PlaylistInfo = {
           id: rs.getLong(rs.getColumnIndex('id')),
           userId: rs.getString(rs.getColumnIndex('userId')),
@@ -195,14 +233,14 @@ export class PlaylistModel {
           description: rs.getString(rs.getColumnIndex('description')),
           type: rs.getLong(rs.getColumnIndex('type')),
           createdAt: rs.getString(rs.getColumnIndex('createdAt')),
-          songCount: await this.getSongCount(playlistId)
+          songCount: rs.getLong(rs.getColumnIndex('songCount'))
         };
         rs.close();
         return info;
       }
       rs.close();
     } catch (err) {
-      hilog.error(DOMAIN, TAG, 'getPlaylistById failed');
+      hilog.error(DOMAIN, TAG, 'getPlaylistById failed: %{public}s', JSON.stringify(err));
     }
     return null;
   }
@@ -275,6 +313,8 @@ export class PlaylistModel {
         'songName': songName
       };
       await this.store.insert('PLAYLIST_SONG', valueBucket);
+      // 发送刷新信号，通知主页更新歌单列表
+      AppStorage.setOrCreate<number>('refreshPlaylistSignal', Date.now());
       return true;
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'addSong failed');
@@ -292,6 +332,8 @@ export class PlaylistModel {
       predicates.equalTo('playlistId', playlistId);
       predicates.equalTo('songId', songId);
       await this.store.delete(predicates);
+      // 发送刷新信号，通知主页更新歌单列表
+      AppStorage.setOrCreate<number>('refreshPlaylistSignal', Date.now());
       return true;
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'removeSong failed');
@@ -350,11 +392,14 @@ export class PlaylistModel {
       return false;
     }
     let has = await this.hasSong(playlistId, songId);
+    let success = false;
     if (has) {
-      return await this.removeSong(playlistId, songId);
+      success = await this.removeSong(playlistId, songId);
     } else {
-      return await this.addSong(playlistId, songId, songName);
+      success = await this.addSong(playlistId, songId, songName);
     }
+    // 注意：addSong 和 removeSong 内部已经发送了刷新信号，这里不需要重复发送
+    return success;
   }
 
   /** 检查歌曲是否已红心 */

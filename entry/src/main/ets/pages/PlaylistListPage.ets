@@ -9,6 +9,7 @@
 
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { UserModel } from '../model/UserModel';
 import { PlaylistModel, PlaylistInfo } from '../model/PlaylistModel';
 import { CommentModel } from '../model/CommentModel';
@@ -20,6 +21,9 @@ import {
   PRIMARY_BLUE, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_HINT,
   TEXT_ON_PRIMARY, BG_PRIMARY, BG_SECONDARY, BG_CARD, COLOR_HEART
 } from '../common/Theme';
+
+const DOMAIN = 0x0000;
+const TAG = 'MusicPlayer[PlaylistListPage]';
 
 @Entry
 @Component
@@ -41,6 +45,9 @@ struct PlaylistListPage {
   /** 标记扫描是否完成 */
   @State songsLoaded: boolean = false;
 
+  /** 监听歌单刷新信号，当其他页面修改歌单数据时自动刷新 */
+  @StorageProp('refreshPlaylistSignal') @Watch('onPlaylistRefresh') refreshSignal: number = 0;
+
   private userModel: UserModel = UserModel.getInstance();
   private playlistModel: PlaylistModel = PlaylistModel.getInstance();
   private songDataSource: SongDataSource = SongDataSource.getInstance();
@@ -53,6 +60,7 @@ struct PlaylistListPage {
     this.playerModel.setResourceManager(context.resourceManager);
     // 初始化 AppStorage 信号
     AppStorage.setOrCreate<number>('miniPlayerRefresh', 0);
+    AppStorage.setOrCreate<number>('refreshPlaylistSignal', 0);
     this.initialize();
   }
 
@@ -90,13 +98,49 @@ struct PlaylistListPage {
   }
 
   private async refreshState(): Promise<void> {
+    // 步骤5：确保 userId 始终是最新的
+    const currentUser = this.userModel.currentUser;
+    if (currentUser && currentUser !== this.username) {
+      this.username = currentUser;
+      hilog.info(DOMAIN, TAG, 'userId updated: %{public}s', this.username);
+    }
+    
     this.isLoggedIn = this.userModel.isLoggedIn;
     this.username = this.userModel.currentUser;
     // 刷新歌曲列表（rawfile 可能在运行时新增文件）
     this.allSongs = [...this.songDataSource.songs];
     if (this.isLoggedIn) {
-      this.playlists = await this.playlistModel.getPlaylists(this.username);
+      let playlists = await this.playlistModel.getPlaylists(this.username);
+      // 步骤1：创建新数组和新对象，强制触发 ForEach 重新渲染
+      this.playlists = playlists.map(p => ({
+        id: p.id,
+        userId: p.userId,
+        name: p.name,
+        description: p.description,
+        type: p.type,
+        createdAt: p.createdAt,
+        songCount: p.songCount
+      } as PlaylistInfo));
+      
+      // 添加日志输出 songCount 值以便调试
+      hilog.info(DOMAIN, TAG, 'refreshState: loaded %{public}d playlists', this.playlists.length);
+      for (let p of this.playlists) {
+        hilog.info(DOMAIN, TAG, '  playlist[%{public}d] %{public}s: %{public}d songs', 
+          p.id, p.name, p.songCount);
+      }
+      
       await this.loadHeartStates();
+    }
+  }
+
+  /**
+   * 监听歌单刷新信号变化
+   * 当其他页面（PlayerPage、PlaylistDetailPage）修改歌单数据时触发
+   */
+  private onPlaylistRefresh(): void {
+    if (this.refreshSignal > 0 && this.isLoggedIn) {
+      // 异步刷新歌单列表和红心状态
+      this.refreshState();
     }
   }
 
@@ -157,7 +201,17 @@ struct PlaylistListPage {
       } else {
         this.heartedSet.add(song.fileUri);
       }
-      this.playlists = await this.playlistModel.getPlaylists(this.username);
+      // 创建新数组和新对象，强制触发 ForEach 重新渲染
+      let playlists = await this.playlistModel.getPlaylists(this.username);
+      this.playlists = playlists.map(p => ({
+        id: p.id,
+        userId: p.userId,
+        name: p.name,
+        description: p.description,
+        type: p.type,
+        createdAt: p.createdAt,
+        songCount: p.songCount
+      } as PlaylistInfo));
     }
   }
 
@@ -181,7 +235,17 @@ struct PlaylistListPage {
       this.showCreateDialog = false;
       this.newPlaylistName = '';
       this.newPlaylistDesc = '';
-      this.playlists = await this.playlistModel.getPlaylists(this.username);
+      // 创建新数组和新对象，强制触发 ForEach 重新渲染
+      let playlists = await this.playlistModel.getPlaylists(this.username);
+      this.playlists = playlists.map(p => ({
+        id: p.id,
+        userId: p.userId,
+        name: p.name,
+        description: p.description,
+        type: p.type,
+        createdAt: p.createdAt,
+        songCount: p.songCount
+      } as PlaylistInfo));
       this.showToast('歌单创建成功');
     } else {
       this.showToast('创建失败');
@@ -463,7 +527,7 @@ struct PlaylistListPage {
           }
         }
         .width('100%')
-      }, (playlist: PlaylistInfo) => playlist.id.toString())
+      }, (playlist: PlaylistInfo) => `${playlist.id}_${playlist.songCount}`)
     }
     .width('100%')
     .backgroundColor(BG_CARD).borderRadius(12)
