@@ -1,39 +1,4 @@
 {
-  "HVIGOR": {
-    "IS_INCREMENTAL": true,
-    "IS_DAEMON": true,
-    "IS_PARALLEL": true,
-    "IS_HVIGORFILE_TYPE_CHECK": false,
-    "TASK_TIME": {
-      "923fe53966c6cd9343e11af776cd4b05be315ea4b200b02e4d5dfb0f929b73bf": {
-        "PreBuild": 44903900,
-        "CreateModuleInfo": 2875400,
-        "ConfigureCmake": 915400,
-        "PreCheckSyscap": 656700,
-        "GeneratePkgContextInfo": 9505800,
-        "ProcessIntegratedHsp": 1540400,
-        "BuildNativeWithCmake": 2085100,
-        "SyscapTransform": 7057600,
-        "ProcessStartupConfig": 2033100,
-        "BuildNativeWithNinja": 793700,
-        "ProcessCompiledResources": 3529700,
-        "PackingCheck": 10404500,
-        "SignHap": 4805500,
-        "CollectDebugSymbol": 3341800,
-        "assembleHap": 699400
-      }
-    },
-    "APIS": [
-      "getProperty"
-    ],
-    "CONFIG_EXPERIMENT": {
-      "ENABLE_MODULE_SKIP": false,
-      "ENABLE_CPP_FUNCTION_LEVEL_INCREMENTAL": false
-    },
-    "CONFIG_PROPERTIES": {},
-    "TOTAL_TIME": 774565300,
-    "BUILD_ID": "202606051636595940"
-  },
   "HVIGOR_OHOS_PLUGIN": {
     "MODULES": [
       {
@@ -48,5 +13,40 @@
     "NATIVE_COMPILER": "Default",
     "IS_FULL_BUILD": false,
     "BUILD_MODE": "debug"
+  },
+  "HVIGOR": {
+    "IS_INCREMENTAL": true,
+    "IS_DAEMON": true,
+    "IS_PARALLEL": true,
+    "IS_HVIGORFILE_TYPE_CHECK": false,
+    "TASK_TIME": {
+      "923fe53966c6cd9343e11af776cd4b05be315ea4b200b02e4d5dfb0f929b73bf": {
+        "PreBuild": 16161800,
+        "CreateModuleInfo": 1562900,
+        "ConfigureCmake": 717900,
+        "PreCheckSyscap": 572700,
+        "GeneratePkgContextInfo": 5109600,
+        "ProcessIntegratedHsp": 3548000,
+        "BuildNativeWithCmake": 588000,
+        "SyscapTransform": 3892000,
+        "ProcessStartupConfig": 10454400,
+        "BuildNativeWithNinja": 852100,
+        "ProcessCompiledResources": 1863300,
+        "PackingCheck": 6139600,
+        "SignHap": 2538300,
+        "CollectDebugSymbol": 1277600,
+        "assembleHap": 495400
+      }
+    },
+    "APIS": [
+      "getProperty"
+    ],
+    "CONFIG_EXPERIMENT": {
+      "ENABLE_MODULE_SKIP": false,
+      "ENABLE_CPP_FUNCTION_LEVEL_INCREMENTAL": false
+    },
+    "CONFIG_PROPERTIES": {},
+    "TOTAL_TIME": 489101400,
+    "BUILD_ID": "202606061524272980"
   }
 }

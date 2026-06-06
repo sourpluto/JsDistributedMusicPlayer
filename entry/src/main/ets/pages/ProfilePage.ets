@@ -1,6 +1,6 @@
 /*
  * 个人主页：修改头像、密码、简介、退出登录 + 占位功能卡片
- * - 不含底部迷你播放器（迷你播放器仅在主页显示）
+ * - 所有用户信息从 USER 表实时读取，修改后双写 DB+Pref
  */
 
 import { router } from '@kit.ArkUI';
@@ -8,6 +8,7 @@ import { common } from '@kit.AbilityKit';
 import { picker } from '@kit.CoreFileKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { promptAction } from '@kit.ArkUI';
+import { CommentModel } from '../model/CommentModel';
 import { UserModel, UserInfo } from '../model/UserModel';
 import {
   PRIMARY_BLUE, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_HINT,
@@ -27,8 +28,10 @@ struct ProfilePage {
   @State showBioDialog: boolean = false;
   @State editBio: string = '';
   @State nightMode: boolean = false;
+  @State unreadNotificationCount: number = 0;
 
   private userModel: UserModel = UserModel.getInstance();
+  private commentModel: CommentModel = CommentModel.getInstance();
   private context: common.UIAbilityContext | null = null;
 
   aboutToAppear(): void {
@@ -38,6 +41,11 @@ struct ProfilePage {
 
   onPageShow(): void {
     this.loadUserInfo();
+    this.loadUnreadCount();
+  }
+
+  private async loadUnreadCount(): Promise<void> {
+    this.unreadNotificationCount = await this.commentModel.getUnreadCount(this.userModel.currentUser);
   }
 
   private toFileUri(path: string): string {
@@ -55,6 +63,7 @@ struct ProfilePage {
     }
   }
 
+  /** 从 USER 表（或回退 Preferences）加载最新用户信息 */
   private async loadUserInfo(): Promise<void> {
     let info = await this.userModel.getUserInfo();
     this.username = info.username;
@@ -93,7 +102,8 @@ struct ProfilePage {
 
       try {
         let srcFile = fileIo.openSync(srcUri, fileIo.OpenMode.READ_ONLY);
-        let destFile = fileIo.openSync(destPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+        let destFile = fileIo.openSync(destPath,
+          fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
         let buf = new ArrayBuffer(4096);
         let readLen = 0;
         while ((readLen = fileIo.readSync(srcFile.fd, buf)) > 0) {
@@ -101,6 +111,12 @@ struct ProfilePage {
         }
         fileIo.closeSync(srcFile);
         fileIo.closeSync(destFile);
+
+        // 验证文件确实写入成功
+        if (!this.fileExists(destPath)) {
+          this.showToast('头像保存失败，请重试');
+          return;
+        }
 
         let ok = await this.userModel.updateAvatar(destPath);
         if (ok) {
@@ -193,7 +209,6 @@ struct ProfilePage {
         // 内容区
         Scroll() {
           Column() {
-            // 基本信息
             Column() {
               Row() {
                 Text('用户名').fontSize(14).fontColor(TEXT_SECONDARY).layoutWeight(1)
@@ -256,6 +271,26 @@ struct ProfilePage {
             .width('100%').backgroundColor(BG_CARD).borderRadius(12)
             .padding({ left: 16, right: 12 })
             .margin({ left: 12, right: 12, top: 12 })
+
+            // 消息通知入口
+            Row() {
+              Text('🔔').fontSize(18).width(36)
+              Text('消息通知').fontSize(14).fontColor(TEXT_PRIMARY).layoutWeight(1)
+              if (this.unreadNotificationCount > 0) {
+                Row() {
+                  Text(`${this.unreadNotificationCount}`)
+                    .fontSize(11).fontColor(TEXT_ON_PRIMARY)
+                }
+                .backgroundColor(PRIMARY_BLUE).borderRadius(9)
+                .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+                .margin({ right: 4 })
+              }
+              Text('›').fontSize(18).fontColor(TEXT_HINT)
+            }
+            .width('100%').height(48).backgroundColor(BG_CARD).borderRadius(12)
+            .padding({ left: 16, right: 12 })
+            .margin({ left: 12, right: 12, top: 10 })
+            .onClick(() => { router.pushUrl({ url: 'pages/NotificationPage' }); })
 
             // 其他
             Column({ space: 0 }) {

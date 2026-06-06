@@ -1,13 +1,11 @@
 /*
- * 歌单详情页：展示歌单中的歌曲列表，支持增删改
- * - 蓝白主题 + 底部迷你播放器
+ * 歌单详情页：展示歌单中的歌曲列表，支持增删改（可切换只读模式）
  */
 
 import { router } from '@kit.ArkUI';
 import { UserModel } from '../model/UserModel';
 import { PlaylistModel, PlaylistInfo, PlaylistSong } from '../model/PlaylistModel';
 import { SongDataSource, SongInfo } from '../model/SongDataSource';
-import { SongItem } from '../components/SongItem';
 import { MiniPlayerView } from '../components/MiniPlayerView';
 import {
   PRIMARY_BLUE, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_HINT,
@@ -17,6 +15,7 @@ import {
 interface RouterParams {
   playlistId: number;
   playlistName: string;
+  editable?: boolean;
 }
 
 @Entry
@@ -36,6 +35,7 @@ struct PlaylistDetailPage {
   @State filteredSongs: SongInfo[] = [];
   @State message: string = '';
   @State showMessage: boolean = false;
+  @State editable: boolean = true;
 
   private userModel: UserModel = UserModel.getInstance();
   private playlistModel: PlaylistModel = PlaylistModel.getInstance();
@@ -46,6 +46,7 @@ struct PlaylistDetailPage {
     let params = router.getParams() as RouterParams;
     if (params) {
       this.playlistId = params.playlistId;
+      this.editable = (params.editable !== undefined) ? params.editable : true;
     }
     this.loadData();
   }
@@ -89,7 +90,7 @@ struct PlaylistDetailPage {
     });
   }
 
-  // ==================== 红心 ====================
+  // ==================== 红心（只读模式也允许） ====================
 
   private async toggleHeart(songId: string, songName: string): Promise<void> {
     if (!this.userModel.isLoggedIn) {
@@ -105,18 +106,20 @@ struct PlaylistDetailPage {
     }
   }
 
-  // ==================== 移除歌曲 ====================
+  // ==================== 移除歌曲（仅编辑模式） ====================
 
   private async removeSong(songId: string): Promise<void> {
+    if (!this.editable) return;
     await this.playlistModel.removeSong(this.playlistId, songId);
     this.songs = await this.playlistModel.getSongs(this.playlistId);
     this.playlistInfo = await this.playlistModel.getPlaylistById(this.playlistId);
     this.showToast('已从歌单中移除');
   }
 
-  // ==================== 添加歌曲 ====================
+  // ==================== 添加歌曲（仅编辑模式） ====================
 
   private openAddDialog(): void {
+    if (!this.editable) return;
     this.allSongs = this.songDataSource.songs;
     this.filteredSongs = this.allSongs;
     this.addSearchText = '';
@@ -137,9 +140,10 @@ struct PlaylistDetailPage {
     this.playlistInfo = await this.playlistModel.getPlaylistById(this.playlistId);
   }
 
-  // ==================== 编辑歌单 ====================
+  // ==================== 编辑歌单（仅编辑模式） ====================
 
   private openEditDialog(): void {
+    if (!this.editable) return;
     if (this.playlistInfo) {
       this.editName = this.playlistInfo.name;
       this.editDesc = this.playlistInfo.description;
@@ -185,7 +189,8 @@ struct PlaylistDetailPage {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-            if (this.playlistInfo && this.playlistInfo.type === 0) {
+            // 仅编辑模式 + 普通歌单时显示设置按钮
+            if (this.editable && this.playlistInfo && this.playlistInfo.type === 0) {
               Text('⚙')
                 .fontSize(20)
                 .fontColor(TEXT_ON_PRIMARY)
@@ -216,7 +221,7 @@ struct PlaylistDetailPage {
 
         // 内容区
         Column() {
-          // 歌曲计数 + 添加
+          // 歌曲计数 + 添加（仅编辑模式）
           Row() {
             Text(`${this.songs.length} 首歌曲`)
               .fontSize(13)
@@ -224,15 +229,17 @@ struct PlaylistDetailPage {
               .layoutWeight(1)
               .padding({ left: 16 })
 
-            Button('+ 添加歌曲')
-              .height(30)
-              .fontSize(12)
-              .fontColor(PRIMARY_BLUE)
-              .backgroundColor('#1A007DFF')
-              .borderRadius(15)
-              .padding({ left: 12, right: 12 })
-              .onClick(() => { this.openAddDialog(); })
-              .margin({ right: 12 })
+            if (this.editable) {
+              Button('+ 添加歌曲')
+                .height(30)
+                .fontSize(12)
+                .fontColor(PRIMARY_BLUE)
+                .backgroundColor('#1A007DFF')
+                .borderRadius(15)
+                .padding({ left: 12, right: 12 })
+                .onClick(() => { this.openAddDialog(); })
+                .margin({ right: 12 })
+            }
           }
           .width('100%')
           .height(36)
@@ -245,15 +252,17 @@ struct PlaylistDetailPage {
                 .fontColor(TEXT_HINT)
                 .margin({ top: 60 })
 
-              Button('+ 添加歌曲')
-                .height(36)
-                .fontSize(14)
-                .fontColor(TEXT_ON_PRIMARY)
-                .backgroundColor(PRIMARY_BLUE)
-                .borderRadius(18)
-                .padding({ left: 24, right: 24 })
-                .margin({ top: 16 })
-                .onClick(() => { this.openAddDialog(); })
+              if (this.editable) {
+                Button('+ 添加歌曲')
+                  .height(36)
+                  .fontSize(14)
+                  .fontColor(TEXT_ON_PRIMARY)
+                  .backgroundColor(PRIMARY_BLUE)
+                  .borderRadius(18)
+                  .padding({ left: 24, right: 24 })
+                  .margin({ top: 16 })
+                  .onClick(() => { this.openAddDialog(); })
+              }
             }
             .width('100%')
             .layoutWeight(1)
@@ -270,7 +279,7 @@ struct PlaylistDetailPage {
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                       .layoutWeight(1)
 
-                    // 红心
+                    // 红心（始终显示）
                     Text(this.heartedSet.has(item.songId) ? '♥' : '♡')
                       .fontSize(18)
                       .fontColor(this.heartedSet.has(item.songId) ? COLOR_HEART : TEXT_HINT)
@@ -278,8 +287,8 @@ struct PlaylistDetailPage {
                       .textAlign(TextAlign.Center)
                       .onClick(() => { this.toggleHeart(item.songId, item.songName); })
 
-                    // 移除
-                    if (this.playlistInfo && this.playlistInfo.type === 0) {
+                    // 移除按钮（仅编辑模式 + 普通歌单）
+                    if (this.editable && this.playlistInfo && this.playlistInfo.type === 0) {
                       Text('✕')
                         .fontSize(14)
                         .fontColor(COLOR_DANGER)
@@ -301,8 +310,8 @@ struct PlaylistDetailPage {
             .divider({ strokeWidth: 0.5, color: '#EEEEEE', startMargin: 16, endMargin: 16 })
           }
 
-          // 删除按钮（仅普通歌单）
-          if (this.playlistInfo && this.playlistInfo.type === 0) {
+          // 删除按钮（仅编辑模式 + 普通歌单）
+          if (this.editable && this.playlistInfo && this.playlistInfo.type === 0) {
             Button('删除歌单')
               .width('90%')
               .height(40)
@@ -340,14 +349,14 @@ struct PlaylistDetailPage {
         .alignItems(HorizontalAlign.Center)
       }
 
-      // 弹窗
-      if (this.showAddDialog) {
+      // 弹窗（仅编辑模式）
+      if (this.editable && this.showAddDialog) {
         this.AddSongDialog()
       }
-      if (this.showEditDialog) {
+      if (this.editable && this.showEditDialog) {
         this.EditPlaylistDialog()
       }
-      if (this.showDeleteConfirm) {
+      if (this.editable && this.showDeleteConfirm) {
         this.DeleteConfirmDialog()
       }
     }
@@ -358,198 +367,122 @@ struct PlaylistDetailPage {
   @Builder AddSongDialog() {
     Column() {
       Column()
-        .width('100%')
-        .height('100%')
+        .width('100%').height('100%')
         .backgroundColor('#80000000')
         .onClick(() => { this.showAddDialog = false; })
 
       Column() {
         Row() {
           Text('添加歌曲')
-            .fontSize(17)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(TEXT_PRIMARY)
-            .layoutWeight(1)
+            .fontSize(17).fontWeight(FontWeight.Bold).fontColor(TEXT_PRIMARY).layoutWeight(1)
           Text('✕')
-            .fontSize(18)
-            .fontColor(TEXT_HINT)
-            .width(32)
-            .textAlign(TextAlign.Center)
+            .fontSize(18).fontColor(TEXT_HINT).width(32).textAlign(TextAlign.Center)
             .onClick(() => { this.showAddDialog = false; })
         }
-        .width('100%')
-        .padding({ bottom: 8 })
+        .width('100%').padding({ bottom: 8 })
 
         TextInput({ text: this.addSearchText, placeholder: '搜索歌曲...' })
-          .width('100%')
-          .height(36)
-          .fontSize(13)
-          .borderRadius(8)
-          .backgroundColor(BG_SECONDARY)
-          .padding({ left: 12 })
-          .onChange((v: string) => {
-            this.addSearchText = v;
-            this.filterAddSongs();
-          })
+          .width('100%').height(36).fontSize(13).borderRadius(8)
+          .backgroundColor(BG_SECONDARY).padding({ left: 12 })
+          .onChange((v: string) => { this.addSearchText = v; this.filterAddSongs(); })
 
         if (this.filteredSongs.length === 0) {
           Text('无匹配歌曲')
-            .fontSize(13)
-            .fontColor(TEXT_HINT)
-            .width('100%')
-            .textAlign(TextAlign.Center)
-            .margin({ top: 20 })
+            .fontSize(13).fontColor(TEXT_HINT).width('100%')
+            .textAlign(TextAlign.Center).margin({ top: 20 })
         } else {
           List({ space: 0 }) {
             ForEach(this.filteredSongs, (song: SongInfo) => {
               ListItem() {
                 Row() {
                   Text(song.name)
-                    .fontSize(13)
-                    .fontColor(TEXT_PRIMARY)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .layoutWeight(1)
+                    .fontSize(13).fontColor(TEXT_PRIMARY).maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
                   Button('添加')
-                    .height(28)
-                    .fontSize(12)
-                    .fontColor(TEXT_ON_PRIMARY)
-                    .backgroundColor(PRIMARY_BLUE)
-                    .borderRadius(14)
+                    .height(28).fontSize(12).fontColor(TEXT_ON_PRIMARY)
+                    .backgroundColor(PRIMARY_BLUE).borderRadius(14)
                     .padding({ left: 12, right: 12 })
                     .onClick(() => { this.addSong(song); })
                 }
-                .width('100%')
-                .height(44)
+                .width('100%').height(44)
               }
             }, (song: SongInfo) => song.fileUri)
           }
-          .width('100%')
-          .constraintSize({ maxHeight: 260 })
-          .scrollBar(BarState.Off)
+          .width('100%').constraintSize({ maxHeight: 260 }).scrollBar(BarState.Off)
         }
       }
-      .width('90%')
-      .backgroundColor(Color.White)
-      .borderRadius(12)
-      .padding(16)
+      .width('90%').backgroundColor(Color.White).borderRadius(12).padding(16)
       .constraintSize({ maxHeight: '60%' })
     }
-    .width('100%')
-    .height('100%')
+    .width('100%').height('100%')
   }
 
   @Builder EditPlaylistDialog() {
     Column() {
       Column()
-        .width('100%')
-        .height('100%')
+        .width('100%').height('100%')
         .backgroundColor('#80000000')
         .onClick(() => { this.showEditDialog = false; })
 
       Column({ space: 12 }) {
         Text('编辑歌单')
-          .fontSize(17)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(TEXT_PRIMARY)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-
+          .fontSize(17).fontWeight(FontWeight.Bold).fontColor(TEXT_PRIMARY)
+          .width('100%').textAlign(TextAlign.Center)
         TextInput({ text: this.editName, placeholder: '歌单名称' })
-          .width('100%')
-          .height(40)
-          .fontSize(14)
-          .borderRadius(8)
+          .width('100%').height(40).fontSize(14).borderRadius(8)
           .backgroundColor(BG_SECONDARY)
           .onChange((v: string) => { this.editName = v; })
-
         TextInput({ text: this.editDesc, placeholder: '描述' })
-          .width('100%')
-          .height(40)
-          .fontSize(14)
-          .borderRadius(8)
+          .width('100%').height(40).fontSize(14).borderRadius(8)
           .backgroundColor(BG_SECONDARY)
           .onChange((v: string) => { this.editDesc = v; })
-
         Row({ space: 12 }) {
           Button('取消')
-            .layoutWeight(1)
-            .height(40)
-            .fontSize(14)
-            .backgroundColor(BG_SECONDARY)
-            .fontColor(TEXT_SECONDARY)
-            .borderRadius(8)
+            .layoutWeight(1).height(40).fontSize(14)
+            .backgroundColor(BG_SECONDARY).fontColor(TEXT_SECONDARY).borderRadius(8)
             .onClick(() => { this.showEditDialog = false; })
           Button('保存')
-            .layoutWeight(1)
-            .height(40)
-            .fontSize(14)
-            .backgroundColor(PRIMARY_BLUE)
-            .fontColor(TEXT_ON_PRIMARY)
-            .borderRadius(8)
+            .layoutWeight(1).height(40).fontSize(14)
+            .backgroundColor(PRIMARY_BLUE).fontColor(TEXT_ON_PRIMARY).borderRadius(8)
             .onClick(() => { this.saveEdit(); })
         }
         .width('100%')
       }
-      .width('80%')
-      .backgroundColor(Color.White)
-      .borderRadius(12)
-      .padding(20)
+      .width('80%').backgroundColor(Color.White).borderRadius(12).padding(20)
       .position({ x: '10%', y: '35%' })
     }
-    .width('100%')
-    .height('100%')
+    .width('100%').height('100%')
   }
 
   @Builder DeleteConfirmDialog() {
     Column() {
       Column()
-        .width('100%')
-        .height('100%')
+        .width('100%').height('100%')
         .backgroundColor('#80000000')
         .onClick(() => { this.showDeleteConfirm = false; })
 
       Column({ space: 16 }) {
         Text('确认删除')
-          .fontSize(17)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(TEXT_PRIMARY)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-
+          .fontSize(17).fontWeight(FontWeight.Bold).fontColor(TEXT_PRIMARY)
+          .width('100%').textAlign(TextAlign.Center)
         Text('删除歌单不会删除歌曲文件，确定要继续吗？')
-          .fontSize(14)
-          .fontColor(TEXT_SECONDARY)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-
+          .fontSize(14).fontColor(TEXT_SECONDARY)
+          .width('100%').textAlign(TextAlign.Center)
         Row({ space: 12 }) {
           Button('取消')
-            .layoutWeight(1)
-            .height(40)
-            .fontSize(14)
-            .backgroundColor(BG_SECONDARY)
-            .fontColor(TEXT_SECONDARY)
-            .borderRadius(8)
+            .layoutWeight(1).height(40).fontSize(14)
+            .backgroundColor(BG_SECONDARY).fontColor(TEXT_SECONDARY).borderRadius(8)
             .onClick(() => { this.showDeleteConfirm = false; })
           Button('删除')
-            .layoutWeight(1)
-            .height(40)
-            .fontSize(14)
-            .backgroundColor(COLOR_DANGER)
-            .fontColor(TEXT_ON_PRIMARY)
-            .borderRadius(8)
+            .layoutWeight(1).height(40).fontSize(14)
+            .backgroundColor(COLOR_DANGER).fontColor(TEXT_ON_PRIMARY).borderRadius(8)
             .onClick(() => { this.deletePlaylist(); })
         }
         .width('100%')
       }
-      .width('80%')
-      .backgroundColor(Color.White)
-      .borderRadius(12)
-      .padding(20)
+      .width('80%').backgroundColor(Color.White).borderRadius(12).padding(20)
       .position({ x: '10%', y: '38%' })
     }
-    .width('100%')
-    .height('100%')
+    .width('100%').height('100%')
   }
 }

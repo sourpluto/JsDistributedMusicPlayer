@@ -61,6 +61,9 @@ struct PlayerPage {
     let params = router.getParams() as Record<string, number | string>;
     if (params && params['songIndex'] !== undefined) {
       this.currentSongIndex = params['songIndex'] as number;
+    } else {
+      // Bug3 修复：无参数时使用全局播放器当前索引，防止重置为第一首歌
+      this.currentSongIndex = this.player.index;
     }
 
     if (this.songList.length === 0) {
@@ -145,12 +148,15 @@ struct PlayerPage {
     this.bindPlayerListeners();
     this.syncPlaylist();
 
-    if (this.player.index !== this.currentSongIndex || !this.player.hasSongLoaded()) {
-      this.loadAndPlay(this.currentSongIndex);
-    } else {
+    // Bug3 修复：播放器已有歌曲时以播放器状态为准，不主动覆盖
+    if (this.player.hasSongLoaded()) {
+      this.currentSongIndex = this.player.index;
       this.refreshSongInfo(this.currentSongIndex);
-      this.btnPlaySrc = this.player.isPlaying ? $r('app.media.ic_pause') : $r('app.media.ic_play');
+    } else if (this.currentSongIndex >= 0 && this.currentSongIndex < this.songList.length) {
+      this.loadAndPlay(this.currentSongIndex);
+      return;
     }
+    this.btnPlaySrc = this.player.isPlaying ? $r('app.media.ic_pause') : $r('app.media.ic_play');
   }
 
   private loadAndPlay(idx: number): void {
@@ -236,6 +242,20 @@ struct PlayerPage {
     }
   }
 
+  private gotoComment(): void {
+    if (!this.isLoggedIn) {
+      router.pushUrl({ url: 'pages/LoginPage' });
+      return;
+    }
+    let song = this.songList[this.currentSongIndex];
+    if (song) {
+      router.pushUrl({
+        url: 'pages/CommentPage',
+        params: { songId: song.fileUri, songName: song.name }
+      });
+    }
+  }
+
   private async toggleLike(): Promise<void> {
     if (!this.isLoggedIn) {
       router.pushUrl({ url: 'pages/LoginPage' });
@@ -277,6 +297,11 @@ struct PlayerPage {
             .width(36)
             .textAlign(TextAlign.Center)
             .onClick(() => { this.toggleLike(); })
+
+          Text('💬')
+            .fontSize(20)
+            .margin({ left: 6, right: 2 })
+            .onClick(() => { this.gotoComment(); })
         }
         .width('100%')
         .padding({ top: 12, bottom: 8 })

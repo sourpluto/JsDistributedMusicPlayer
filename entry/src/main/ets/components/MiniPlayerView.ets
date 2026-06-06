@@ -89,7 +89,11 @@ export struct MiniPlayerView {
   }
 
   private openPlayerPage(): void {
-    router.pushUrl({ url: 'pages/PlayerPage' });
+    // Bug3 修复：传递当前播放索引，避免 PlayerPage 重置为第一首歌
+    router.pushUrl({
+      url: 'pages/PlayerPage',
+      params: { songIndex: this.player.index }
+    });
   }
 
   build() {

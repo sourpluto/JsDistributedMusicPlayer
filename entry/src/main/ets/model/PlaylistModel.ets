@@ -79,6 +79,11 @@ export class PlaylistModel {
 
   // ==================== 歌单 CRUD ====================
 
+  /** 获取用户的所有歌单（含红心歌单）—— 供其他用户主页查看 */
+  async getPlaylistsByUserId(userId: string): Promise<PlaylistInfo[]> {
+    return await this.getPlaylists(userId);
+  }
+
   /** 获取用户的所有歌单（含红心歌单） */
   async getPlaylists(userId: string): Promise<PlaylistInfo[]> {
     if (!this.store) {

@@ -5,7 +5,10 @@
     "pages/Index",
     "pages/LoginPage",
     "pages/ProfilePage",
-    "pages/PlaylistDetailPage"
+    "pages/PlaylistDetailPage",
+    "pages/CommentPage",
+    "pages/NotificationPage",
+    "pages/OtherProfilePage"
   ],
   "window": {
     "designWidth": 720,

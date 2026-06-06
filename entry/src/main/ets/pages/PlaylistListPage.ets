@@ -11,6 +11,7 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { UserModel } from '../model/UserModel';
 import { PlaylistModel, PlaylistInfo } from '../model/PlaylistModel';
+import { CommentModel } from '../model/CommentModel';
 import { SongDataSource, SongInfo } from '../model/SongDataSource';
 import { PlayerModel } from '../model/PlayerModel';
 import { SearchBar } from '../components/SearchBar';
@@ -44,6 +45,7 @@ struct PlaylistListPage {
   private playlistModel: PlaylistModel = PlaylistModel.getInstance();
   private songDataSource: SongDataSource = SongDataSource.getInstance();
   private playerModel: PlayerModel = PlayerModel.getInstance();
+  private commentModel: CommentModel = CommentModel.getInstance();
   private showMessageTimer: number = -1;
 
   aboutToAppear(): void {
@@ -63,7 +65,7 @@ struct PlaylistListPage {
   onPageShow(): void {
     // Bug1 修复：发送信号让 MiniPlayerView 重新注册监听器
     AppStorage.set<number>('miniPlayerRefresh', Date.now());
-    // 刷新歌单数据
+    // 刷新歌单数据（包括红心后数量变化）
     this.refreshState();
   }
 
@@ -71,6 +73,8 @@ struct PlaylistListPage {
     let context = getContext(this) as common.UIAbilityContext;
     await this.userModel.init(context);
     await this.playlistModel.init(context);
+    // 初始化评论/通知数据库
+    await this.commentModel.init(context);
     await this.songDataSource.setResourceManager(context.resourceManager);
     // 等待扫描完成
     await this.songDataSource.scanSongs();

@@ -15,6 +15,8 @@ export struct SongItem {
   @Prop isPlaying: boolean = false;
   @Prop requireLogin: boolean = false;
   onHeartToggle?: () => void;
+  /** 红心状态改变后回调，用于通知父页面刷新歌单列表 */
+  onFavoriteChanged?: () => void;
   onRemove?: () => void;
   onItemClick?: () => void;
 
@@ -37,6 +39,9 @@ export struct SongItem {
           .onClick(() => {
             if (this.onHeartToggle) {
               this.onHeartToggle();
+            }
+            if (this.onFavoriteChanged) {
+              this.onFavoriteChanged();
             }
           })
       }
